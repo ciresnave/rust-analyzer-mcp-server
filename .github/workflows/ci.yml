@@ -73,3 +73,9 @@ jobs:
       - uses: dtolnay/rust-toolchain@686976e191b89faba57d3206551f0f330d8cb249 # stable
       - run: cargo install cargo-audit --locked
       - run: cargo audit
+
+  # Advisory: not a required check. The called workflow fixes the rule profile and the CodeRipper version.
+  portfolio:
+    permissions:
+      contents: read
+    uses: ciresnave/coderipper/.github/workflows/portfolio.yml@467fd259d6d062cba4c5683d310f1a6f2b66e763 # coderipper main (installs CodeRipper 0.48.1)

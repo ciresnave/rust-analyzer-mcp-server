@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- CI: advisory CodeRipper portfolio checks on every pull request.
+
 ## 0.2.0 - 2026-12-07 (allocated by pm-assist; **Breaking**)
 
 - Security: serde_json 1.0.154 -> 1.0.157 (RUSTSEC-2026-0649, RUSTSEC-2026-0650).
