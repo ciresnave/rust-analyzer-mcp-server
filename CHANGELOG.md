@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.0 - 2026-12-07 (allocated by pm-assist; **Breaking**)
 
 - Security: serde_json 1.0.154 -> 1.0.157 (RUSTSEC-2026-0649, RUSTSEC-2026-0650).
 - Dependencies: notify 8 -> 9, anyhow 1.0.105, lock file refreshed (clears the yanked pin-project-lite 0.2.17 and the rustix advisory RUSTSEC-2026-0486); unused dev-dependency tokio-test removed.
