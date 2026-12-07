@@ -177,10 +177,10 @@ impl RustAnalyzerMcpServer {
     fn make_watcher(tx: mpsc::Sender<Event>) -> Result<notify::RecommendedWatcher> {
         Ok(notify::recommended_watcher(
             move |res: notify::Result<Event>| {
-                if let Ok(event) = res {
-                    if tx.blocking_send(event).is_err() {
-                        eprintln!("Failed to send file event");
-                    }
+                if let Ok(event) = res
+                    && tx.blocking_send(event).is_err()
+                {
+                    eprintln!("Failed to send file event");
                 }
             },
         )?)
@@ -596,10 +596,10 @@ impl RustAnalyzerMcpServer {
             while let Some(entry) = entries.next_entry().await? {
                 let path = entry.path();
                 if path.is_dir() {
-                    if !is_skipped_dir(&entry.file_name().to_string_lossy()) {
-                        if let Ok(mut sub_files) = Self::find_rust_files(&path).await {
-                            rust_files.append(&mut sub_files);
-                        }
+                    if !is_skipped_dir(&entry.file_name().to_string_lossy())
+                        && let Ok(mut sub_files) = Self::find_rust_files(&path).await
+                    {
+                        rust_files.append(&mut sub_files);
                     }
                 } else if is_rust_file(&path) {
                     rust_files.push(path);
