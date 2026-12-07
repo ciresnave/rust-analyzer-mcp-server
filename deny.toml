@@ -18,6 +18,8 @@ allow = [
     "Zlib",
     "CC0-1.0",
 ]
+# Boost Software License (permissive, OSI): only for xxhash-rust, a dependency of notify 9.
+exceptions = [{ crate = "xxhash-rust", allow = ["BSL-1.0"] }]
 
 [bans]
 multiple-versions = "warn"

@@ -15,7 +15,7 @@ A Model Context Protocol (MCP) server that provides Rust language analysis capab
 
 ## Requirements
 
-- Rust 1.85.1+
+- Rust 1.91+
 - `rust-analyzer` binary available in PATH
 - Windows, macOS, or Linux
 

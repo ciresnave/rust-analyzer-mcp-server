@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.0 - 2026-12-07 (allocated by pm-assist; **Breaking**)
+
+- Security: serde_json 1.0.154 -> 1.0.157 (RUSTSEC-2026-0649, RUSTSEC-2026-0650).
+- Dependencies: notify 8 -> 9, anyhow 1.0.105, lock file refreshed (clears the yanked pin-project-lite 0.2.17 and the rustix advisory RUSTSEC-2026-0486); unused dev-dependency tokio-test removed.
+- Breaking for source builds: the minimum Rust version is now 1.91 (was 1.85.1).
+
 ## 0.1.13 - 2026-11-24 (allocated by pm-assist)
 
 - Docs and lock only: README note for #12; `url` 2.5.9 in Cargo.lock (RUSTSEC-2026-0592).
