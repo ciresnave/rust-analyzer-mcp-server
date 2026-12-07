@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.1 - 2026-12-07 (allocated by pm-assist)
 
 - CI: advisory CodeRipper portfolio checks on every pull request.
 
