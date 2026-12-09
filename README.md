@@ -424,8 +424,9 @@ This server implements the [Model Context Protocol (MCP)](https://modelcontextpr
    - Ensure the binary has execute permissions
    - Check file paths are accessible
 
-4. **`get_diagnostics` returns `[]` for `src/main.rs` when `src/lib.rs` exists in the same package** (known limitation, issue #12):
-   - Raw rust-analyzer (1.100.0, no MCP layer) behaves the same, so this is upstream behaviour for same-name lib+bin targets, not this server
+4. **`get_diagnostics` returns `[]` for `src/main.rs` while `src/lib.rs` has a compile error** (issue #12):
+   - Cargo does not check a binary until the library it depends on compiles, so errors in `main.rs` are not reported yet
+   - Fix the library's errors, then ask again; an empty list for a file does not mean it is error-free while a dependency of it fails
 
 ## Development
 
@@ -463,7 +464,7 @@ This project is licensed under the MIT License - see the [LICENSE](LICENSE) file
 
 - [rust-analyzer](https://github.com/rust-lang/rust-analyzer) for providing the language server
 - [Model Context Protocol](https://modelcontextprotocol.io/) for the protocol specification
-- [tower-lsp](https://github.com/ebkalderon/tower-lsp) for LSP client implementation
+- [lsp-types](https://github.com/gluon-lang/lsp-types) for the LSP protocol types
 
 ## Support
 

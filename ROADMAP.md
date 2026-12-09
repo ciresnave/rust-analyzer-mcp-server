@@ -2,16 +2,14 @@
 
 Ordered; the PM allocates versions and merges.
 
-1. Setup: lane docs, CI/protection/licence/tag state report. (this PR)
-2. Issue #1 "Workspace not initialized": fix LSP handshake (read rust-analyzer stdout, route responses,
-   stdout kept clean for MCP), regression test against real rust-analyzer. Outsider already acknowledged
-   on the issue 2026-10-25.
-3. Current: newest crates.io deps, current MCP protocol version, edition/MSRV, hosted CI
-   (fmt, clippy -D warnings, test --locked, doc, deny, audit).
-4. Decide with evidence: publish to crates.io (at minimum claim the name).
-5. Patent sweep (`C:\Projects\PATENT-SWEEP-PROCESS.md`) before any release.
-
-Added 2026-10-25 (PM):
-6. Split `src/main.rs` into modules, no behaviour change (0.1.4).
-7. MCP spec 2026-07-28 migration (stateless, per-request version in `_meta`, `server/discover`).
-8. tower-lsp is unmaintained (0.20.0 newest): evaluate async-lsp and lsp-server with evidence, then replace.
+| # | Row | State |
+|---|-----|-------|
+| 1 | Setup: lane docs, CI/protection/licence/tag state report. | done (#2) |
+| 2 | Issue #1 "Workspace not initialized": fix the LSP handshake, regression test against real rust-analyzer. | done (#3) |
+| 3 | Current: newest crates.io deps, MCP protocol version, edition/MSRV, hosted CI (fmt, clippy, test, doc, deny, audit). | done (#4) |
+| 4 | Decide with evidence: publish to crates.io (at minimum claim the name). | done: 0.1.11 published; later versions not published |
+| 5 | Patent sweep (`C:\Projects\PATENT-SWEEP-PROCESS.md`) before any release. | done for 0.1.4; recurs per release |
+| 6 | Split `src/main.rs` into modules, no behaviour change. | done (#5) |
+| 7 | MCP spec 2026-07-28 migration (stateless, per-request version in `_meta`, `server/discover`). | done (#10) |
+| 8 | Replace the unmaintained tower-lsp. | done (#9): `lsp-types` + `url` with our own client |
+| 9 | Issue #12: `get_diagnostics` returns `[]` for `main.rs` beside `lib.rs`. | done in this PR: Cargo behaviour, documented |
