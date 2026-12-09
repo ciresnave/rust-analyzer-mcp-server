@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.2 - 2026-12-09 (allocated by pm-assist)
 
 - Docs: corrects the #12 note. `get_diagnostics` returns `[]` for `main.rs` while `lib.rs` fails to compile because Cargo does not check the binary; it is not a same-name-target or rust-analyzer fault. README credits `lsp-types` instead of the removed `tower-lsp`.
 
