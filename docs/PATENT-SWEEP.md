@@ -83,9 +83,9 @@ Outcome: no patent claiming a language-server-to-LLM/MCP bridge, MCP code-intell
 | 14 | US12670195B2 | Code retrieval method and apparatus based on LLM | Baidu | Active | 1, 5, 9 | Retrieval of code context for an LLM prompt. | Requires "retrieval vector", "code block vectors", top-N similarity, a "code architecture knowledge graph" index, and "constructing a prompt ... calling the large language model". We use none of these. | clear |
 | 15 | US8555250B2 | Static semantic analysis of dynamic languages | Microsoft | Expired (est. 2031) | 1, 17, 18 | Static analysis, symbol table, diagnostics. | Requires parsing "dynamic language source code" into syntax trees, building a symbol table and computing metrics ("parameter count mismatches"). We relay rust-analyzer's results and do no analysis of our own. Also expired per Google. | clear |
 | 16 | US12511105B2 | Transpiler to extract and use intermediate representations of a code base | Driver Ai | Active | 1, 2, 21 (21 read to its first ~1,500 characters; remaining text is the same model-internals recital as claims 1-2, not read to the end) | Uses AST/symbol table from a parser and "a static analysis tool". | Requires "classifying ... parts according to content type", "processing templates" with "a chain of prompts", and generating "natural language documentation" with generative language models. We generate no documentation and call no model. | clear |
-| 17 | US20250258856A1 | Declarative agent with hierarchical components using LLMs | (not extracted from output; Google Patents page lists it under agent orchestration) | not extracted | not read | Surfaced as an agent-orchestration result only. | n/a | unread |
+| 17 | US20250258856A1 | Declarative agent with hierarchical components using LLMs | (not extracted from output; Google Patents page lists it under agent orchestration) | not extracted | not read | Surfaced as an agent-orchestration result only. | n/a | clear (read in Addendum 2, row 17) |
 
-(US20250258856A1 was fetched into c_US20250258856A1.txt but not read in this session; it stays unread. Other search results, US12111859B2 Enterprise generative AI architecture, US20250231801A1, US20250217174A1, WO2025024326A2, were titles only and are unread.)
+(Later read in full in Addendum 2; the verdict there replaces row 17 and the "Unread" list below.) (US20250258856A1 was fetched into c_US20250258856A1.txt but not read in this session; it stays unread. Other search results, US12111859B2 Enterprise generative AI architecture, US20250231801A1, US20250217174A1, WO2025024326A2, were titles only and are unread.)
 
 ## Needs review (to the PM)
 None. No hit among the 16 read has an independent claim that our design meets.
@@ -125,3 +125,46 @@ None of the five. All fetched with full claim text.
 - Same as the original record and Addendum 1: AI-assisted; machine-converted claims; Google statuses are not the official record; absence of a patent is weak evidence.
 - WO2025024326A2 claim text contains OCR-style typos ("tire", "fdes"); quotes were checked against the converted text only.
 - Not legal advice.
+
+# Patent sweep: rust-analyzer-mcp-server 0.2.x (0.2.2) @ c8a5f7a9cbf8aeb18987c8f47fbdc0bff69d4385
+Date: 2026-12-08; Run by: rust-analyzer-mcp-server lane, Sonnet 5.5; Method: AI-assisted search and read; NOT legal advice; NOT a freedom-to-operate opinion.
+This covers the 0.2 version line. It adds to the 0.1.4 sweep above, whose ideas 1-6 are still in the code.
+
+## Ideas swept (added since 0.1.4)
+7. Diagnostics published for an older document version than the current one are ignored.
+8. An empty diagnostics list is believed only after the same publication has stood for a grace period (5 s).
+9. A document is closed and reopened, under one lock, to make the language server publish diagnostics again (refines idea 4).
+10. A stateless protocol revision: the version travels in each request's metadata, a discovery method lists supported versions, newest first, and an unsupported version gets an error carrying that list (refines idea 6).
+11. A failure inside a known tool is returned as a tool result flagged as an error, not as a protocol error (follows the MCP specification).
+
+## Queries (WebSearch standard, restricted to patents.google.com; all 2026-12-08)
+- "patent discard stale diagnostics by document version number language server, wait until empty result stable for time period"
+- "patent close and reopen document to force code analysis server to republish diagnostics after project indexing completes"
+- "patent stateless protocol version in each request metadata, server discovery method returns supported versions and capabilities, unsupported version error"
+- "patent tool execution error returned as result to language model instead of protocol error, agent self-correct tool call"
+
+## Hits
+Claims read with `tools/patent-claims.py` (independent claims; all claims for US6658476B1, US6067541A and FR2828951A1). Status is Google Patents', not the official record.
+
+| # | patent | title | assignee | status | claim(s) read | overlap | our difference | verdict |
+|---|---|---|---|---|---|---|---|---|
+| 22 | US6658476B1 | Client-server protocol support list | Microsoft | Expired | 1, 9, 14, 22, 27 | Idea 10: server returns a list of supported protocols ordered by preference. | The list must be "specific to the resource specified in the request"; ours is fixed and names no resource. Expired. | clear |
+| 23 | US20060174252A1 | Service versioning | Individual | Abandoned | 1, 12, 23 | Idea 10: choosing a compatible version. | Requires "instantiating the requested service object from the selected version of the service"; we instantiate nothing. Abandoned. | clear |
+| 24 | US20130198790A1 | Accessing service discovery metadata | ETRI | Abandoned | 1, 12, 20 | Idea 10: a discovery request answered with metadata. Claim 12 is broad. | Claims turn on a "metadata section desired to be accessed"; our discovery request selects no section. Abandoned. | clear |
+| 25 | US20240330279A1 | Generating and correcting database queries using language models | Vianai | Pending | 1, 11, 20 | Idea 11 (errors fed back to a model), loosely. | Requires selecting a predefined input by similarity and "prompting" a model to generate a query. We call no model. | clear |
+| 26 | FR2828951A1 | Computer system and document management method | France Telecom | Listed "Granted"; filed in the early 2000s | 1-15 (machine translation) | Ideas 7, 9: client/server document identity. | Claim 1 is a server storing documents and sending them to a client station with "absolute designation"; it recites no diagnostics, version filtering or reopen. | clear |
+| 27 | US6067541A | Monitoring document changes via a persistent log | Microsoft | Expired | 1-44 | Idea 9: resynchronising after changes. | Requires a file system "persistent log" of change records and recorded sequence numbers for an index. We keep neither. Expired. | clear |
+
+No result surfaced for ideas 8 and 9 that is about language servers or diagnostics; absence is weak evidence.
+
+Titles seen in results, claims not read, no verdict: US8797603B1, US8555157B1, US12353469B1, US12475086B2, US20250045256A1, WO2025141192A1, CN121412657A.
+
+## Earlier items re-checked
+- US20250231801A1 (watch item): claims fetched again 2026-12-08. Still Pending; claim 19 reads as recorded in Addendum 2. Disposition unchanged: arguable, low, watch; not a release gate.
+- US20060282545A1 (IBM, idea 6): the `initialize` code still echoes a supported version or offers the newest. Abandoned; verdict unchanged.
+
+## Needs review (to the PM)
+Nothing new.
+
+## Limitations
+As above: AI-assisted; a general search engine, no native Google Patents/USPTO/Espacenet/WIPO claim-language queries; machine-converted claims; recent unpublished applications cannot be found; not legal advice.
