@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased (**Breaking**; version allocated at merge)
+## 0.3.0 - 2026-12-15 (allocated by pm-assist; **BREAKING**: tool results and errors are JSON)
 
 - The MCP protocol layer is now [MCPAnt](https://crates.io/crates/mcpant) 0.1.0 over `rmcp`, replacing this server's own. Protocol revisions 2024-11-05 to 2025-11-25 and 2026-07-28 are still served.
 - Breaking: tool results are JSON text. `get_diagnostics` returns `{"file", "diagnostics"}`, the position tools return `{"hover" | "definition" | "references" | "completions": ...}` and `analyze_workspace` returns `{"analyzed_files": n}`, in place of prose.
