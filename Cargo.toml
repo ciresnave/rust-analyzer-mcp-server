@@ -1,6 +1,6 @@
 [package]
 name = "rust-analyzer-mcp-server"
-version = "0.2.3"
+version = "0.3.0"
 edition = "2024"
 rust-version = "1.91"
 description = "MCP server exposing rust-analyzer (diagnostics, hover, definitions, references, completions) over stdio"
@@ -20,6 +20,7 @@ notify = "9.0"
 anyhow = "1.0.105"
 clap = { version = "4.6", features = ["derive"] }
 futures-util = "0.3.34"
+mcpant = { version = "0.1.0", features = ["backend"] }
 
 [dev-dependencies]
 tempfile = "3.27"

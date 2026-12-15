@@ -1,7 +1,7 @@
 use crate::lsp::*;
-use crate::protocol::*;
 use anyhow::{Result, anyhow};
 use lsp_types::*;
+use mcpant::backend::{ToolBackend, ToolDefinition, ToolFailure, tool};
 use notify::{Event, EventKind, RecursiveMode, Watcher};
 use serde_json::{Value, json};
 use std::collections::HashMap;
@@ -14,23 +14,6 @@ use url::Url;
 
 /// How long an empty diagnostics list must stand before it is believed.
 const EMPTY_GRACE: Duration = Duration::from_secs(5);
-
-/// MCP tool result carrying a single text block.
-fn text_result(text: String) -> Value {
-    json!({"content": [{"type": "text", "text": text}]})
-}
-
-fn tool_error_result(text: String) -> Value {
-    json!({"content": [{"type": "text", "text": text}], "isError": true})
-}
-
-fn tool(name: &str, description: &str, input_schema: Value) -> ToolDefinition {
-    ToolDefinition {
-        name: name.to_string(),
-        description: description.to_string(),
-        input_schema,
-    }
-}
 
 fn position_schema() -> Value {
     json!({
@@ -77,6 +60,9 @@ pub struct RustAnalyzerMcpServer {
     lsp_client: Arc<RwLock<Option<LspClient>>>,
     analysis_state: Arc<RwLock<AnalysisState>>,
     file_watcher: Arc<Mutex<Option<notify::RecommendedWatcher>>>,
+    /// Runs tool calls one at a time: two calls reopening the same document
+    /// would discard each other's diagnostics.
+    calls: Mutex<()>,
 }
 
 impl Default for RustAnalyzerMcpServer {
@@ -98,6 +84,7 @@ impl RustAnalyzerMcpServer {
                 quiescent: false,
             })),
             file_watcher: Arc::new(Mutex::new(None)),
+            calls: Mutex::new(()),
         }
     }
 
@@ -277,117 +264,6 @@ impl RustAnalyzerMcpServer {
         }
     }
 
-    pub async fn handle_mcp_request(&self, request: McpRequest) -> Result<McpResponse> {
-        let modern = requested_modern_version(request.params.as_ref()).map(str::to_owned);
-        if let Some(requested) = modern.as_deref().filter(|v| *v != MODERN_PROTOCOL_VERSION) {
-            return Ok(McpResponse::failure(
-                request.id,
-                unsupported_version_error(requested),
-            ));
-        }
-
-        let result = match request.method.as_str() {
-            "tools/list" => self.list_tools().await,
-            "tools/call" => self.call_tool(request.params).await,
-            "server/discover" => Ok(discover_result()),
-            "initialize" => Ok(json!({
-                "protocolVersion": negotiate_protocol_version(request.params.as_ref()),
-                "capabilities": {
-                    "tools": {}
-                },
-                "serverInfo": {
-                    "name": "rust-analyzer-mcp-server",
-                    "version": env!("CARGO_PKG_VERSION")
-                }
-            })),
-            _ => Err(anyhow!("Unknown method: {}", request.method)),
-        };
-
-        Ok(match result {
-            Ok(res) if modern.is_some() => McpResponse::success(request.id, mark_complete(res)),
-            Ok(res) => McpResponse::success(request.id, res),
-            Err(err) => McpResponse::failure(
-                request.id,
-                McpError {
-                    code: -32603,
-                    message: err.to_string(),
-                    data: None,
-                },
-            ),
-        })
-    }
-
-    async fn list_tools(&self) -> Result<Value> {
-        let tools = vec![
-            tool(
-                "get_diagnostics",
-                "Get diagnostics for a Rust file",
-                json!({
-                    "type": "object",
-                    "properties": {
-                        "file_path": {
-                            "type": "string",
-                            "description": "Path to the Rust file"
-                        }
-                    },
-                    "required": ["file_path"]
-                }),
-            ),
-            tool(
-                "get_hover_info",
-                "Get hover information for a symbol at a specific position",
-                position_schema(),
-            ),
-            tool(
-                "goto_definition",
-                "Go to definition of a symbol",
-                position_schema(),
-            ),
-            tool(
-                "find_references",
-                "Find all references to a symbol",
-                position_schema(),
-            ),
-            tool(
-                "get_completions",
-                "Get code completions at a specific position",
-                position_schema(),
-            ),
-            tool(
-                "analyze_workspace",
-                "Analyze the entire workspace for issues",
-                json!({
-                    "type": "object",
-                    "properties": {},
-                    "additionalProperties": false
-                }),
-            ),
-        ];
-
-        Ok(json!({ "tools": tools }))
-    }
-
-    async fn call_tool(&self, params: Option<Value>) -> Result<Value> {
-        let params = params.ok_or_else(|| anyhow!("No parameters provided"))?;
-        let tool_name = params["name"]
-            .as_str()
-            .ok_or_else(|| anyhow!("No tool name provided"))?;
-        let arguments = params.get("arguments").cloned().unwrap_or(json!({}));
-
-        let outcome = match tool_name {
-            "get_diagnostics" => self.get_diagnostics(arguments).await,
-            "get_hover_info" => self.get_hover_info(arguments).await,
-            "goto_definition" => self.goto_definition(arguments).await,
-            "find_references" => self.find_references(arguments).await,
-            "get_completions" => self.get_completions(arguments).await,
-            "analyze_workspace" => self.analyze_workspace().await,
-            _ => return Err(anyhow!("Unknown tool: {}", tool_name)),
-        };
-        // MCP: a failure while running a known tool is a tool-execution error
-        // (`isError` result the model can read), not a JSON-RPC protocol error.
-        Ok(outcome.unwrap_or_else(|err| tool_error_result(format!("{err:#}"))))
-    }
-
     async fn get_diagnostics(&self, args: Value) -> Result<Value> {
         let file_path = args["file_path"]
             .as_str()
@@ -402,11 +278,7 @@ impl RustAnalyzerMcpServer {
         self.open_document(client, file_path).await?;
 
         let diagnostics = self.wait_for_diagnostics(client, file_path, &key).await?;
-        Ok(text_result(format!(
-            "Diagnostics for {}: {}",
-            file_path,
-            serde_json::to_string(&diagnostics)?
-        )))
+        Ok(json!({"file": file_path, "diagnostics": diagnostics}))
     }
 
     /// Close and reopen the document so rust-analyzer publishes afresh (an
@@ -500,7 +372,7 @@ impl RustAnalyzerMcpServer {
     }
 
     /// Shared body of the position-based tools: validate arguments, wait for
-    /// rust-analyzer, sync the file, send `method`, and label the reply.
+    /// rust-analyzer, sync the file, send `method`, and return the reply under `label`.
     async fn position_request(
         &self,
         args: Value,
@@ -525,27 +397,27 @@ impl RustAnalyzerMcpServer {
         }
 
         let response = client.send_request(method, params).await?;
-        Ok(text_result(format!("{label}: {response}")))
+        Ok(json!({label: response}))
     }
 
     async fn get_hover_info(&self, args: Value) -> Result<Value> {
-        self.position_request(args, "textDocument/hover", "Hover info", None)
+        self.position_request(args, "textDocument/hover", "hover", None)
             .await
     }
 
     async fn goto_definition(&self, args: Value) -> Result<Value> {
-        self.position_request(args, "textDocument/definition", "Definition", None)
+        self.position_request(args, "textDocument/definition", "definition", None)
             .await
     }
 
     async fn find_references(&self, args: Value) -> Result<Value> {
         let context = json!({"includeDeclaration": true});
-        self.position_request(args, "textDocument/references", "References", Some(context))
+        self.position_request(args, "textDocument/references", "references", Some(context))
             .await
     }
 
     async fn get_completions(&self, args: Value) -> Result<Value> {
-        self.position_request(args, "textDocument/completion", "Completions", None)
+        self.position_request(args, "textDocument/completion", "completions", None)
             .await
     }
 
@@ -577,12 +449,7 @@ impl RustAnalyzerMcpServer {
         .await;
         analysis_results.extend(results.into_iter().flatten());
 
-        Ok(json!({
-            "content": [{
-                "type": "text",
-                "text": format!("Workspace analysis complete. Analyzed {} files.", analysis_results.len())
-            }]
-        }))
+        Ok(json!({"analyzed_files": analysis_results.len()}))
     }
 
     fn find_rust_files(
@@ -609,6 +476,86 @@ impl RustAnalyzerMcpServer {
             Ok(rust_files)
         })
     }
+}
+
+impl ToolBackend for RustAnalyzerMcpServer {
+    fn definitions(&self) -> Vec<ToolDefinition> {
+        vec![
+            tool(
+                "get_diagnostics",
+                "Get diagnostics for a Rust file",
+                json!({
+                    "type": "object",
+                    "properties": {
+                        "file_path": {
+                            "type": "string",
+                            "description": "Path to the Rust file"
+                        }
+                    },
+                    "required": ["file_path"]
+                }),
+            ),
+            tool(
+                "get_hover_info",
+                "Get hover information for a symbol at a specific position",
+                position_schema(),
+            ),
+            tool(
+                "goto_definition",
+                "Go to definition of a symbol",
+                position_schema(),
+            ),
+            tool(
+                "find_references",
+                "Find all references to a symbol",
+                position_schema(),
+            ),
+            tool(
+                "get_completions",
+                "Get code completions at a specific position",
+                position_schema(),
+            ),
+            tool(
+                "analyze_workspace",
+                "Analyze the entire workspace for issues",
+                json!({
+                    "type": "object",
+                    "properties": {},
+                    "additionalProperties": false
+                }),
+            ),
+        ]
+    }
+
+    async fn call(&self, name: &str, arguments: Value) -> Result<Value, ToolFailure> {
+        check_arguments(name, &arguments)?;
+        let _turn = self.calls.lock().await;
+        let outcome = match name {
+            "get_diagnostics" => self.get_diagnostics(arguments).await,
+            "get_hover_info" => self.get_hover_info(arguments).await,
+            "goto_definition" => self.goto_definition(arguments).await,
+            "find_references" => self.find_references(arguments).await,
+            "get_completions" => self.get_completions(arguments).await,
+            "analyze_workspace" => self.analyze_workspace().await,
+            _ => return Err(ToolFailure::unknown_tool(name)),
+        };
+        outcome.map_err(|err| ToolFailure::new("tool_failed", format!("{err:#}")))
+    }
+}
+
+/// Reject missing or mistyped arguments before doing any work.
+fn check_arguments(name: &str, args: &Value) -> Result<(), ToolFailure> {
+    let checked = match name {
+        "get_diagnostics" => args["file_path"]
+            .as_str()
+            .map(drop)
+            .ok_or_else(|| anyhow!("file_path required")),
+        "get_hover_info" | "goto_definition" | "find_references" | "get_completions" => {
+            position_args(args).map(drop)
+        }
+        _ => Ok(()),
+    };
+    checked.map_err(|err| ToolFailure::bad_request(err.to_string()))
 }
 
 #[cfg(test)]

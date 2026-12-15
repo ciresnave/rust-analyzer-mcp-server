@@ -1,13 +1,14 @@
 mod lsp;
-mod protocol;
 mod server;
 
-use anyhow::Result;
+use anyhow::{Result, anyhow};
 use clap::Arg;
-use protocol::{McpError, McpRequest, McpResponse};
+use mcpant::backend::BackendServer;
 use server::RustAnalyzerMcpServer;
 use std::path::{Path, PathBuf};
-use tokio::io::{AsyncBufReadExt, BufReader};
+
+/// Shown to the client at initialisation and in `server/discover`.
+const INSTRUCTIONS: &str = "Rust code intelligence from rust-analyzer: diagnostics, hover, definition, references and completions for a workspace. Positions are 0-based line and character. The first call can be slow while rust-analyzer loads the project.";
 
 // CLI argument parsing
 #[derive(Debug)]
@@ -95,48 +96,15 @@ async fn main() -> Result<()> {
         eprintln!();
     }
 
-    // Simple stdin/stdout MCP protocol handler
-    let stdin = tokio::io::stdin();
-    let mut reader = BufReader::new(stdin);
-    let mut line = String::new();
-
-    loop {
-        line.clear();
-        match reader.read_line(&mut line).await {
-            Ok(0) => break, // EOF
-            Ok(_) => {
-                if line.trim().is_empty() {
-                    continue;
-                }
-
-                // Try to parse as MCP request
-                if let Ok(request) = serde_json::from_str::<McpRequest>(line.trim()) {
-                    // Notifications (no id, e.g. notifications/initialized) get no reply.
-                    if request.id.is_none() {
-                        continue;
-                    }
-                    let response = server
-                        .handle_mcp_request(request)
-                        .await
-                        .unwrap_or_else(|e| McpResponse {
-                            jsonrpc: "2.0".to_string(),
-                            id: None,
-                            result: None,
-                            error: Some(McpError {
-                                code: -32603,
-                                message: e.to_string(),
-                                data: None,
-                            }),
-                        });
-
-                    if let Ok(response_json) = serde_json::to_string(&response) {
-                        println!("{response_json}");
-                    }
-                }
-            }
-            Err(_) => break,
-        }
+    let served = BackendServer::new(server)
+        .with_server_info(env!("CARGO_PKG_NAME"), env!("CARGO_PKG_VERSION"))
+        .with_instructions(INSTRUCTIONS)
+        .serve_stdio()
+        .await;
+    match served {
+        // A client may close stdin without ever sending `initialize` (a
+        // stateless one always does): that is a normal shutdown.
+        Err(e) if !e.to_string().starts_with("connection closed") => Err(anyhow!(e)),
+        _ => Ok(()),
     }
-
-    Ok(())
 }
