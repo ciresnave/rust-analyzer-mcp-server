@@ -13,3 +13,4 @@ Ordered; the PM allocates versions and merges.
 | 7 | MCP spec 2026-07-28 migration (stateless, per-request version in `_meta`, `server/discover`). | done (#10) |
 | 8 | Replace the unmaintained tower-lsp. | done (#9): `lsp-types` + `url` with our own client |
 | 9 | Issue #12: `get_diagnostics` returns `[]` for `main.rs` beside `lib.rs`. | done (#18): Cargo behaviour, documented |
+| 10 | Replace the own MCP protocol layer with MCPAnt 0.1.0 (mcpant roadmap row 3a). | in PR |

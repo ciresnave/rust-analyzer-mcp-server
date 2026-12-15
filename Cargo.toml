@@ -20,6 +20,7 @@ notify = "9.0"
 anyhow = "1.0.105"
 clap = { version = "4.6", features = ["derive"] }
 futures-util = "0.3.34"
+mcpant = { version = "0.1.0", features = ["backend"] }
 
 [dev-dependencies]
 tempfile = "3.27"

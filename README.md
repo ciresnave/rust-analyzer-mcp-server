@@ -392,6 +392,8 @@ This server implements the [Model Context Protocol (MCP)](https://modelcontextpr
 
 ### Example Response
 
+The text block holds JSON:
+
 ```json
 {
   "jsonrpc": "2.0",
@@ -400,12 +402,19 @@ This server implements the [Model Context Protocol (MCP)](https://modelcontextpr
     "content": [
       {
         "type": "text",
-        "text": "Found 2 diagnostics:\n1. Error at line 5: expected `;`\n2. Warning at line 10: unused variable `x`"
+        "text": "{\"file\":\"/path/to/file.rs\",\"diagnostics\":[]}"
       }
-    ]
+    ],
+    "isError": false
   }
 }
 ```
+
+The position tools answer `{"hover": ...}`, `{"definition": ...}`, `{"references": ...}` or `{"completions": ...}` with
+rust-analyzer's LSP result, and `analyze_workspace` answers `{"analyzed_files": n}`. A failed call has `isError: true`
+and `{"error": {"code": "bad_request" | "tool_failed" | "unknown_tool", "message": "..."}}`.
+
+Keep stdin open until every reply has arrived: closing it shuts the server down and drops pending replies.
 
 ## Troubleshooting
 
@@ -465,6 +474,7 @@ This project is licensed under the MIT License - see the [LICENSE](LICENSE) file
 - [rust-analyzer](https://github.com/rust-lang/rust-analyzer) for providing the language server
 - [Model Context Protocol](https://modelcontextprotocol.io/) for the protocol specification
 - [lsp-types](https://github.com/gluon-lang/lsp-types) for the LSP protocol types
+- [MCPAnt](https://github.com/ThinkersJournal/mcpant) and [rmcp](https://github.com/modelcontextprotocol/rust-sdk) for the MCP protocol layer
 
 ## Support
 

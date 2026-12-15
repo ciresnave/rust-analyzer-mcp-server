@@ -1,8 +1,18 @@
 # Changelog
 
+## Unreleased (**Breaking**; version allocated at merge)
+
+- The MCP protocol layer is now [MCPAnt](https://crates.io/crates/mcpant) 0.1.0 over `rmcp`, replacing this server's own. Protocol revisions 2024-11-05 to 2025-11-25 and 2026-07-28 are still served.
+- Breaking: tool results are JSON text. `get_diagnostics` returns `{"file", "diagnostics"}`, the position tools return `{"hover" | "definition" | "references" | "completions": ...}` and `analyze_workspace` returns `{"analyzed_files": n}`, in place of prose.
+- Breaking: a failed tool call returns `{"error": {"code", "message"}}` with `isError`; `code` is `bad_request`, `tool_failed` or `unknown_tool`. An unknown tool was a JSON-RPC error before.
+- Unknown methods now answer JSON-RPC -32601 (was -32603). A client on a revision older than 2026-07-28 must send `initialize` before other requests.
+- Replies still pending when the client closes stdin are dropped: keep stdin open until they arrive.
+- CI: CodeRipper portfolio checks repinned (CodeRipper 0.48.27).
+- Dependencies: lock file refreshed (serde 1.0.230 replaces the yanked 1.0.229, tokio 1.54.2, mio, socket2).
+
 ## 0.2.3 - 2026-12-09 (allocated by pm-assist)
 
-- Docs: patent sweep for the 0.2.x line (docs/PATENT-SWEEP.md); ROADMAP updated. No code change.
+- Docs: patent sweep for the 0.2.x line; ROADMAP updated. No code change.
 
 ## 0.2.2 - 2026-12-09 (allocated by pm-assist)
 
