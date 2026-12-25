@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.3 - 2026-12-25 (allocated by pm-assist; dependency updates, behaviour unchanged, not breaking)
+
+- Dependencies at their newest releases: `mcpant` 0.1.0 to 0.2.0 (the server's tool handlers adapt to its new reply type; tool behaviour is unchanged), `notify` 9.0.1 and `tokio` 1.55.
+
 ## 0.3.2 - 2026-12-17 (allocated by pm-assist; CI only; not breaking)
 
 - CI: the `deny` job's cargo-deny action is repinned to the composite action's fixed defaults (`--all-features`, the Docker action's argument order).

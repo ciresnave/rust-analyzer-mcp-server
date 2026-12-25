@@ -1,7 +1,7 @@
 use crate::lsp::*;
 use anyhow::{Result, anyhow};
 use lsp_types::*;
-use mcpant::backend::{ToolBackend, ToolDefinition, ToolFailure, tool};
+use mcpant::backend::{ToolBackend, ToolDefinition, ToolFailure, ToolReply, tool};
 use notify::{Event, EventKind, RecursiveMode, Watcher};
 use serde_json::{Value, json};
 use std::collections::HashMap;
@@ -527,7 +527,7 @@ impl ToolBackend for RustAnalyzerMcpServer {
         ]
     }
 
-    async fn call(&self, name: &str, arguments: Value) -> Result<Value, ToolFailure> {
+    async fn call(&self, name: &str, arguments: Value) -> Result<ToolReply, ToolFailure> {
         check_arguments(name, &arguments)?;
         let _turn = self.calls.lock().await;
         let outcome = match name {
@@ -539,7 +539,9 @@ impl ToolBackend for RustAnalyzerMcpServer {
             "analyze_workspace" => self.analyze_workspace().await,
             _ => return Err(ToolFailure::unknown_tool(name)),
         };
-        outcome.map_err(|err| ToolFailure::new("tool_failed", format!("{err:#}")))
+        outcome
+            .map(ToolReply::from)
+            .map_err(|err| ToolFailure::new("tool_failed", format!("{err:#}")))
     }
 }
 
