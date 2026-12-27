@@ -2,7 +2,7 @@ use anyhow::{Result, anyhow};
 use lsp_types::*;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -38,6 +38,10 @@ pub struct AnalysisState {
     pub workspace_root: Option<PathBuf>,
     /// rust-analyzer finished loading/indexing (experimental/serverStatus).
     pub quiescent: bool,
+    /// Progress tokens of the `cargo check` runs now in flight.
+    pub flycheck_running: HashSet<String>,
+    /// At least one `cargo check` run has finished.
+    pub flycheck_done: bool,
 }
 
 /// One `publishDiagnostics` as stored: the document version rust-analyzer says
@@ -137,6 +141,7 @@ async fn handle_message(
             let quiescent = msg["params"]["quiescent"].as_bool().unwrap_or(false);
             state.write().await.quiescent = quiescent;
         }
+        (None, Some("$/progress")) => store_progress(state, msg).await,
         _ => {}
     }
 }
@@ -160,6 +165,29 @@ async fn resolve_pending(pending: &PendingRequests, id: &Value, msg: &Value) {
             None => Ok(msg.get("result").cloned().unwrap_or(Value::Null)),
         };
         let _ = tx.send(outcome);
+    }
+}
+
+/// Track `cargo check` (rust-analyzer's "flycheck") through its progress reports.
+async fn store_progress(state: &Arc<RwLock<AnalysisState>>, msg: &Value) {
+    let params = &msg["params"];
+    let Some(token) = params["token"].as_str().filter(|t| t.contains("flycheck")) else {
+        return;
+    };
+    match params["value"]["kind"].as_str() {
+        Some("begin") => {
+            state
+                .write()
+                .await
+                .flycheck_running
+                .insert(token.to_string());
+        }
+        Some("end") => {
+            let mut state = state.write().await;
+            state.flycheck_running.remove(token);
+            state.flycheck_done = true;
+        }
+        _ => {}
     }
 }
 
