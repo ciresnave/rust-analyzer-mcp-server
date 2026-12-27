@@ -1,8 +1,8 @@
 # Changelog
 
-## Unreleased (not breaking)
+## 0.3.4 - 2026-12-27 (allocated by pm-assist; not breaking)
 
-- Fix: `get_diagnostics` waits for `cargo check` to finish. With rust-analyzer 1.101.0 it could return only rust-analyzer's own diagnostics, without the compiler's errors and warnings.
+- `get_diagnostics` now waits for `cargo check` to finish.
 - CI: `actions/checkout` v7.0.1.
 
 ## 0.3.3 - 2026-12-25 (allocated by pm-assist; dependency updates, behaviour unchanged, not breaking)
