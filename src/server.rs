@@ -15,6 +15,10 @@ use url::Url;
 /// How long an empty diagnostics list must stand before it is believed.
 const EMPTY_GRACE: Duration = Duration::from_secs(5);
 
+/// How long to wait for a first `cargo check` to start before concluding that
+/// none will (`checkOnSave` off, or nothing Cargo can check).
+const FLYCHECK_START_GRACE: Duration = Duration::from_secs(5);
+
 fn position_schema() -> Value {
     json!({
         "type": "object",
@@ -82,6 +86,8 @@ impl RustAnalyzerMcpServer {
                 diag_seq: 0,
                 workspace_root: None,
                 quiescent: false,
+                flycheck_running: Default::default(),
+                flycheck_done: false,
             })),
             file_watcher: Arc::new(Mutex::new(None)),
             calls: Mutex::new(()),
@@ -138,6 +144,7 @@ impl RustAnalyzerMcpServer {
             "rootUri": root_uri,
             "capabilities": {
                 "textDocument": {"publishDiagnostics": {}},
+                "window": {"workDoneProgress": true},
                 "experimental": {"serverStatusNotification": true}
             },
             "workspaceFolders": [{
@@ -307,17 +314,19 @@ impl RustAnalyzerMcpServer {
     ) -> Result<Vec<Diagnostic>> {
         let path = std::path::absolute(file_path)?;
         let deadline = Instant::now() + Duration::from_secs(90);
-        let mut resynced = false;
+        let mut resynced: Option<Instant> = None;
+        // rust-analyzer's own diagnostics, held while `cargo check` still runs.
+        let mut partial: Vec<Diagnostic> = Vec::new();
         // The empty answer being timed: its publication, and when we first saw it.
         let mut empty: Option<(u64, Instant)> = None;
         loop {
             let quiescent = self.analysis_state.read().await.quiescent;
-            if quiescent && !resynced {
+            if quiescent && resynced.is_none() {
                 // Anything published while the project was still loading is
                 // incomplete: ask again now that analysis can see everything.
-                resynced = true;
                 self.resync_document(client, file_path, key).await?;
-            } else if quiescent {
+                resynced = Some(Instant::now());
+            } else if let (true, Some(resynced_at)) = (quiescent, resynced) {
                 let state = self.analysis_state.read().await;
                 // A publication for an older version of the document (sent
                 // before the resync) must not answer for the current one.
@@ -337,12 +346,22 @@ impl RustAnalyzerMcpServer {
                             Instant::now()
                         }
                     };
-                    if !e.items.is_empty() || since.elapsed() >= EMPTY_GRACE {
+                    // The compiler's errors arrive only when `cargo check`
+                    // ends; rust-analyzer's own can be published well before.
+                    let checked = state.flycheck_running.is_empty()
+                        && (state.flycheck_done || resynced_at.elapsed() >= FLYCHECK_START_GRACE);
+                    if checked && (!e.items.is_empty() || since.elapsed() >= EMPTY_GRACE) {
                         return Ok(e.items.clone());
                     }
+                    partial.clone_from(&e.items);
                 }
             }
             if Instant::now() >= deadline {
+                // A `cargo check` slower than the deadline: answer with what
+                // there is rather than nothing.
+                if !partial.is_empty() {
+                    return Ok(partial);
+                }
                 return Err(anyhow!("Timed out waiting for diagnostics for {file_path}"));
             }
             tokio::time::sleep(Duration::from_millis(100)).await;

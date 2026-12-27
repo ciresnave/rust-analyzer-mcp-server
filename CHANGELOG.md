@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased (not breaking)
+
+- Fix: `get_diagnostics` waits for `cargo check` to finish. With rust-analyzer 1.101.0 it could return only rust-analyzer's own diagnostics, without the compiler's errors and warnings.
+- CI: `actions/checkout` v7.0.1.
+
 ## 0.3.3 - 2026-12-25 (allocated by pm-assist; dependency updates, behaviour unchanged, not breaking)
 
 - Dependencies at their newest releases: `mcpant` 0.1.0 to 0.2.0 (the server's tool handlers adapt to its new reply type; tool behaviour is unchanged), `notify` 9.0.1 and `tokio` 1.55.
